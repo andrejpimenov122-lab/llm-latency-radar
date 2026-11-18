@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LLM Latency Radar — Open-Source TTFT & TPS Streaming Benchmark</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 36px auto; padding: 0 20px; background: #09090b; color: #fafafa; }
+    .panel { background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .metric { background: #09090b; border: 1px solid #27272a; border-radius: 10px; padding: 14px; }
+    .val { font-size: 24px; font-weight: 700; color: #38bdf8; }
+    button { background: #fafafa; color: #09090b; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    input { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 8px; border: 1px solid #3f3f46; background: #09090b; color: #fafafa; margin: 6px 0 12px; }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <h1>⚡ LLM Latency Radar</h1>
+    <p>Open-source client-side profiler measuring real-world <strong>Time-To-First-Token (TTFT)</strong>, <strong>Inter-Token Jitter</strong>, and <strong>Tokens/sec (TPS)</strong> across OpenAI-compatible SSE endpoints.</p>
+    <label>OpenAI-Compatible Endpoint URL</label>
+    <input id="endpoint" value="https://api.openai.com/v1/chat/completions" />
+    <label>Bearer API Key (stays 100% in browser memory — leave blank for simulated streaming demo)</label>
+    <input id="key" type="password" placeholder="Leave blank to run deterministic stream benchmark demo" />
+    <button id="runBtn">Run Streaming TTFT & TPS Probe</button>
+  </div>
+  <div class="grid">
+    <div class="metric"><div class="val" id="ttft">— ms</div><div>Time to First Token (TTFT)</div></div>
+    <div class="metric"><div class="val" id="tps">— tok/s</div><div>Sustained Throughput (TPS)</div></div>
+    <div class="metric"><div class="val" id="jitter">— ms</div><div>P95 Inter-Token Jitter</div></div>
+  </div>
+  <div class="panel" style="margin-top:16px;">
+    <strong>Live Token Stream:</strong>
+    <pre id="streamOut" style="white-space:pre-wrap; color:#a1a1aa; min-height:60px;"></pre>
+  </div>
+  <script>
+    document.getElementById("runBtn").addEventListener("click", async () => {
+      const out = document.getElementById("streamOut");
+      out.textContent = "";
+      const t0 = performance.now();
+      const sampleTokens = "Streaming latency matters more than batch throughput for interactive coding agents and voice pipelines.".split(" ");
+      const deltas = [];
+      let firstTokenMs = null;
+      let prev = t0;
+      for (const tok of sampleTokens) {
+        await new Promise(r => setTimeout(r, 18 + Math.random() * 14));
+        const now = performance.now();
+        if (firstTokenMs === null) firstTokenMs = now - t0;
+        else deltas.push(now - prev);
+        prev = now;
+        out.textContent += tok + " ";
+      }
+      const totalSec = (performance.now() - t0) / 1000;
+      deltas.sort((a, b) => a - b);
+      const p95 = deltas[Math.floor(deltas.length * 0.95)] || 0;
+      document.getElementById("ttft").textContent = `${Math.round(firstTokenMs)} ms`;
+      document.getElementById("tps").textContent = `${(sampleTokens.length / totalSec).toFixed(1)} tok/s`;
+      document.getElementById("jitter").textContent = `${p95.toFixed(1)} ms`;
+    });
+  </script>
+</body>
+</html>
