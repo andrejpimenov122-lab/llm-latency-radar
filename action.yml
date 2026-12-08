@@ -1,0 +1,94 @@
+name: "LLM Latency Radar SLO Gate"
+description: "Streaming LLM latency SLO regression gate for P95 TTFT, P99 inter-token latency, and output throughput."
+branding:
+  icon: "activity"
+  color: "green"
+inputs:
+  metrics_file:
+    description: "Path to JSON metrics mapping file (leave empty to generate synthetic metrics via simulator)"
+    required: false
+    default: ""
+  provider:
+    description: "Simulated provider profile when metrics_file is empty (openai, anthropic, google, groq, ollama)"
+    required: false
+    default: "openai"
+  runs:
+    description: "Number of simulated streaming runs when metrics_file is empty"
+    required: false
+    default: "20"
+  tokens:
+    description: "Number of generated output tokens per simulated run"
+    required: false
+    default: "64"
+  seed:
+    description: "Deterministic random seed for simulation"
+    required: false
+    default: "42"
+  max_p95_ttft_ms:
+    description: "Maximum allowed P95 time-to-first-token in milliseconds"
+    required: false
+    default: "600"
+  max_p99_itl_ms:
+    description: "Maximum allowed P99 inter-token latency (jitter) in milliseconds"
+    required: false
+    default: "80"
+  min_tokens_per_sec:
+    description: "Minimum allowed output throughput in tokens/sec"
+    required: false
+    default: "25"
+runs:
+  using: "composite"
+  steps:
+    - name: Install LLM Latency Radar
+      shell: bash
+      run: pip install --quiet "${{ github.action_path }}"
+    - name: Prepare Latency Metrics
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ -z "${{ inputs.metrics_file }}" ]; then
+          OUT_FILE="${RUNNER_TEMP:-/tmp}/llm-latency-radar-metrics.json"
+          RAW_JSON="$(python3 -m llm_latency_radar.cli simulate \
+            --providers "${{ inputs.provider }}" \
+            --runs "${{ inputs.runs }}" \
+            --tokens "${{ inputs.tokens }}" \
+            --seed "${{ inputs.seed }}" \
+            --format json)"
+          printf '%s\n' "$RAW_JSON" | python3 -c '
+        import json, sys
+        target = sys.argv[1].strip().lower()
+        data = json.load(sys.stdin)
+        entry = data if isinstance(data, dict) else next((r for r in data if str(r.get("provider", "")).lower() == target), data[0])
+        mapped = {
+            **entry,
+            "p95_ttft_ms": entry.get("p95_ttft_ms", entry.get("ttft_p95_ms", entry.get("ttft_ms"))),
+            "p99_itl_ms": entry.get("p99_itl_ms", entry.get("itl_p99_ms", entry.get("p99_jitter_ms", entry.get("p95_jitter_ms")))),
+            "tokens_per_sec": entry.get("tokens_per_sec", entry.get("tokens_per_second", entry.get("tokens_per_second_p50", entry.get("tps")))),
+        }
+        json.dump(mapped, sys.stdout, indent=2)
+        print()
+        ' "${{ inputs.provider }}" > "$OUT_FILE"
+        fi
+    - name: Run SLO Gate
+      shell: bash
+      run: |
+        # Exit codes from llm_latency_radar.slo_gate:
+        #   0 = SLO pass (all threshold checks met)
+        #   1 = SLO fail (one or more threshold violations)
+        #   2 = invalid JSON, non-mapping input, or invalid policy parameter
+        set -eo pipefail
+        METRICS_PATH="${{ inputs.metrics_file }}"
+        if [ -z "$METRICS_PATH" ]; then
+          METRICS_PATH="${RUNNER_TEMP:-/tmp}/llm-latency-radar-metrics.json"
+        fi
+        CMD=(
+          python3 -m llm_latency_radar.slo_gate "$METRICS_PATH"
+          --max-p95-ttft-ms "${{ inputs.max_p95_ttft_ms }}"
+          --max-p99-itl-ms "${{ inputs.max_p99_itl_ms }}"
+          --min-tokens-per-sec "${{ inputs.min_tokens_per_sec }}"
+        )
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          "${CMD[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+        else
+          "${CMD[@]}"
+        fi

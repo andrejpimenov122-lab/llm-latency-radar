@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use LLM Latency Radar in your research, please cite it as below."
+title: "LLM Latency Radar: Streaming Latency Profiler for LLM Providers"
+version: 0.3.1
+date-released: 2026-11-29
+license: MIT
+# Repository planned, published after the owner pushes.
+repository-code: "https://github.com/andrejpimenov122-lab/llm-latency-radar"
+url: "https://pypi.org/project/llm-latency-radar/"
+abstract: >-
+  Open-source browser-side streaming profiler for Time-To-First-Token (TTFT),
+  P95 Jitter, and Tokens/sec across LLM providers.
+  API keys never leave browser memory.
+keywords:
+  - llm
+  - latency
+  - ttft
+  - streaming
+  - profiler
+  - jitter
+  - benchmark
+  - slo
+  - observability
+authors:
+  - family-names: "Carl"
+    given-names: "Independent Researcher"
+    email: "andreyy.2200223@gmail.com"
