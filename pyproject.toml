@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llm-latency-radar"
-version = "0.3.1"
+version = "0.3.2"
 description = "Zero-dependency streaming latency profiler for Time-To-First-Token (TTFT), inter-token jitter, P95/P99 percentiles, and SLO regression gating across LLM providers."
 readme = "README.md"
 license = {text = "MIT"}
@@ -34,9 +34,10 @@ classifiers = [
 dependencies = []
 
 [project.urls]
+Repository = "https://github.com/andrejpimenov122-lab/llm-latency-radar"
 Homepage = "https://mcpshieldwall.dpdns.org"
 "GitHub (Star Main Suite)" = "https://github.com/andrejpimenov122-lab/mcp-shieldwall"
-"Live Demo" = "https://huggingface.co/spaces/snsnshnwh/mcp-shieldwall"
+"Live Demo" = "https://huggingface.co/spaces/snsnshnwh/llm-latency-radar"
 
 [project.scripts]
 llm-latency-radar = "llm_latency_radar.cli:main"

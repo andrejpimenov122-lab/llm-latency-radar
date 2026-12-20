@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 (2026-12-20)
+
+Point Live Demo to Latency Radar and add the repository link. Align the import version with the release.
+
 ## [Unreleased] - 0.4.0 candidate
 
 ### Added
